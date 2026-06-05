@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>秒聘 - AI 招聘助手</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--primary:#2563eb;--primary-light:#3b82f6;--primary-bg:#eff6ff;--primary-dark:#1d4ed8;--success:#059669;--success-bg:#ecfdf5;--gray-50:#f9fafb;--gray-100:#f3f4f6;--gray-200:#e5e7eb;--gray-300:#d1d5db;--gray-400:#9ca3af;--gray-500:#6b7280;--gray-600:#4b5563;--gray-700:#374151;--gray-800:#1f2937;--gray-900:#111827;--radius:12px;--radius-sm:8px;--safe-bottom:env(safe-area-inset-bottom,0px);--font:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","SF Pro",sans-serif}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:#fff;color:var(--gray-900);-webkit-font-smoothing:antialiased}
+.app{display:flex;flex-direction:column;height:100%;max-width:100vw}
+.header{padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;background:#fff;border-bottom:1px solid var(--gray-100);position:relative;z-index:10}
+.header-logo{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:700;color:var(--primary)}
+.header-logo svg{width:22px;height:22px}
+.header-subtitle{font-size:12px;color:var(--gray-400);margin-left:auto}
+.api-status{font-size:10px;padding:3px 8px;border-radius:10px;margin-left:8px}
+.api-status.online{background:var(--success-bg);color:var(--success)}
+.api-status.offline{background:#fef2f2;color:#dc2626}
+
+.chat-area{flex:1;overflow-y:auto;padding:16px 16px 8px;background:var(--gray-50);display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+.chat-area::-webkit-scrollbar{display:none}
+.msg{display:flex;gap:8px;max-width:92%;animation:msgIn .3s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.ai{align-self:flex-start}
+.msg.user{align-self:flex-end;flex-direction:row-reverse}
+.msg-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700;color:#fff}
+.msg.ai .msg-avatar{background:var(--primary)}
+.msg.ai .bubble{background:#fff;border:1px solid var(--gray-200);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.6;color:var(--gray-800);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.msg.user .bubble{background:var(--primary);border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:14px;line-height:1.5;color:#fff}
+.suggestion-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.suggestion-chip{padding:7px 14px;background:#fff;border:1px solid var(--gray-200);border-radius:18px;font-size:13px;color:var(--gray-600);cursor:pointer;transition:all .15s}
+.suggestion-chip:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-bg)}
+.candidate-inline{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);overflow:hidden;margin-top:8px;cursor:pointer;transition:all .15s;width:100%;max-width:340px}
+.candidate-inline:active{transform:scale(.98)}
+.cand-inner{display:flex;gap:12px;padding:14px;align-items:center;border-bottom:1px solid var(--gray-100)}
+.cand-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;flex-shrink:0}
+.cand-info{flex:1;min-width:0}
+.cand-name{font-size:14px;font-weight:600;color:var(--gray-900)}
+.cand-title{font-size:12px;color:var(--gray-500);margin-top:2px}
+.cand-match{text-align:center;flex-shrink:0}
+.cand-match-val{font-size:16px;font-weight:700;color:var(--primary)}
+.cand-match-lbl{font-size:10px;color:var(--gray-400)}
+.cand-skills{display:flex;flex-wrap:wrap;gap:4px;padding:8px 14px}
+.cand-skills .tag{padding:2px 8px;background:var(--gray-100);border-radius:10px;font-size:11px;color:var(--gray-500)}
+.cand-skills .tag.match{background:var(--primary-bg);color:var(--primary)}
+.cand-action{padding:10px 14px;display:flex;gap:8px}
+.cand-action .btn-invite{flex:1;padding:8px;border:none;border-radius:var(--radius-sm);background:var(--primary);color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);transition:background .15s}
+.cand-action .btn-invite:disabled{background:var(--gray-300)}
+.cand-action .btn-detail{padding:8px 14px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);background:#fff;color:var(--gray-600);font-size:13px;cursor:pointer;font-family:var(--font)}
+.cand-analytics{background:var(--primary-bg);padding:10px 14px;font-size:12px;color:var(--gray-700);line-height:1.5}
+.sys-msg{text-align:center;font-size:11px;color:var(--gray-400);padding:8px 0}
+
+.input-bar{padding:10px 12px;padding-bottom:calc(10px + var(--safe-bottom));background:#fff;border-top:1px solid var(--gray-100);display:flex;align-items:center;gap:8px}
+.input-bar input{flex:1;padding:10px 16px;border:1px solid var(--gray-200);border-radius:22px;font-size:14px;font-family:var(--font);outline:none;background:var(--gray-50);transition:border-color .15s}
+.input-bar input:focus{border-color:var(--primary);background:#fff}
+.input-bar .btn-send{width:40px;height:40px;border-radius:50%;border:none;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s;flex-shrink:0}
+.input-bar .btn-send:active{background:var(--primary-dark)}
+.input-bar .btn-send svg{width:20px;height:20px}
+
+.tab-bar{display:flex;background:#fff;border-top:1px solid var(--gray-200);padding-bottom:var(--safe-bottom);position:relative;z-index:10}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;cursor:pointer;color:var(--gray-400);font-size:10px;transition:color .15s;user-select:none}
+.tab-item svg{width:22px;height:22px}
+.tab-item.active{color:var(--primary)}
+.tab-item .badge{position:relative}
+.tab-item .badge-dot{position:absolute;top:-2px;right:-6px;width:8px;height:8px;background:#ef4444;border-radius:50%;border:2px solid #fff}
+
+.tab-content{flex:1;display:flex;flex-direction:column;min-height:0}
+.tab-pane{display:none;flex-direction:column;flex:1;min-height:0}
+.tab-pane.active{display:flex}
+
+/* Chat List */
+.chat-list{flex:1;overflow-y:auto}
+.chat-list-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--gray-100);cursor:pointer}
+.chat-list-item:active{background:var(--gray-50)}
+.chat-list-item .avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;flex-shrink:0}
+.chat-li-info{flex:1;min-width:0}
+.chat-li-name{font-size:14px;font-weight:600}
+.chat-li-msg{font-size:12px;color:var(--gray-400);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-li-right{text-align:right;flex-shrink:0}
+.chat-li-time{font-size:11px;color:var(--gray-400)}
+.unread-dot{display:inline-block;width:18px;height:18px;line-height:18px;background:var(--primary);color:#fff;border-radius:50%;font-size:11px;font-weight:700;text-align:center;margin-top:4px}
+
+/* Profile */
+.profile-page{flex:1;overflow-y:auto;padding:20px 16px}
+.profile-header-card{background:var(--primary-bg);border-radius:var(--radius);padding:20px;display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.profile-company-icon{width:48px;height:48px;border-radius:var(--radius-sm);background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700}
+.profile-company-info h3{font-size:16px;font-weight:700}
+.profile-company-info p{font-size:13px;color:var(--gray-500);margin-top:2px}
+.profile-section{margin-bottom:16px}
+.profile-section h4{font-size:13px;font-weight:600;color:var(--gray-500);margin-bottom:8px}
+.balance-card{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:16px;display:flex;align-items:center;justify-content:space-between}
+.balance-left{display:flex;align-items:center;gap:10px}
+.balance-left svg{width:28px;height:28px;color:var(--primary)}
+.balance-num{font-size:24px;font-weight:700;color:var(--gray-900)}
+.balance-unit{font-size:12px;color:var(--gray-400)}
+.balance-btn{padding:6px 18px;background:var(--primary);color:#fff;border:none;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font)}
+.profile-menu{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);overflow:hidden}
+.profile-menu-item{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--gray-100);font-size:14px;color:var(--gray-700);cursor:pointer}
+.profile-menu-item:last-child{border-bottom:none}
+.profile-menu-item:active{background:var(--gray-50)}
+.profile-menu-item svg{width:20px;height:20px;color:var(--gray-400)}
+.profile-menu-item .arrow{margin-left:auto;color:var(--gray-300)}
+
+/* IM View */
+.im-view{display:none;flex-direction:column;position:fixed;inset:0;background:#fff;z-index:100}
+.im-view.open{display:flex}
+.im-header{display:flex;align-items:center;gap:10px;padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--gray-200);background:#fff}
+.im-back{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:none;background:var(--gray-100);cursor:pointer;color:var(--gray-600)}
+.im-back:active{background:var(--gray-200)}
+.im-back svg{width:20px;height:20px}
+.im-header-info{flex:1}
+.im-header-info .name{font-size:15px;font-weight:600}
+.im-header-info .status{font-size:11px;color:var(--gray-400)}
+.im-messages{flex:1;overflow-y:auto;padding:16px;background:var(--gray-50);display:flex;flex-direction:column;gap:10px}
+.im-msg{display:flex;gap:8px;max-width:85%;animation:msgIn .25s ease}
+.im-msg.recruiter{align-self:flex-end;flex-direction:row-reverse}
+.im-mine .bubble{background:var(--primary);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:14px;line-height:1.5}
+.im-other .bubble{background:#fff;border:1px solid var(--gray-200);border-radius:14px 14px 14px 4px;padding:10px 14px;font-size:14px;line-height:1.5;color:var(--gray-800)}
+.im-msg .avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.im-msg .time{font-size:10px;color:var(--gray-400);margin-top:2px}
+.im-typing{align-self:flex-start;display:flex;gap:6px;align-items:center;padding:4px 0}
+.typing-dots{display:flex;gap:4px;padding:10px 14px;background:#fff;border:1px solid var(--gray-200);border-radius:14px;border-bottom-left-radius:4px}
+.typing-dots span{width:7px;height:7px;background:var(--gray-300);border-radius:50%;animation:typing .9s infinite}
+.typing-dots span:nth-child(2){animation-delay:.15s}
+.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes typing{0%,100%{opacity:.3}50%{opacity:1}}
+.im-input{padding:10px 12px;padding-bottom:calc(10px + var(--safe-bottom));background:#fff;border-top:1px solid var(--gray-200);display:flex;align-items:center;gap:8px}
+.im-input input{flex:1;padding:10px 16px;border:1px solid var(--gray-200);border-radius:22px;font-size:14px;font-family:var(--font);outline:none;background:var(--gray-50)}
+.im-input input:focus{border-color:var(--primary);background:#fff}
+.im-input .btn-im-send{width:40px;height:40px;border-radius:50%;border:none;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+
+/* Sheets */
+.sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:none}
+.sheet-overlay.open{display:block}
+.sheet{position:fixed;bottom:0;left:0;right:0;background:#fff;border-radius:16px 16px 0 0;z-index:201;padding:24px 20px;padding-bottom:calc(24px + var(--safe-bottom));transform:translateY(100%);transition:transform .3s ease;max-height:85vh;overflow-y:auto}
+.sheet.open{transform:translateY(0)}
+.sheet-handle{width:36px;height:4px;background:var(--gray-200);border-radius:2px;margin:0 auto 16px}
+.sheet h3{font-size:17px;font-weight:700;text-align:center;margin-bottom:4px}
+.sheet-sub{font-size:13px;color:var(--gray-400);text-align:center;margin-bottom:20px}
+.sheet-price{text-align:center;font-size:36px;font-weight:700;color:var(--primary);margin-bottom:20px}
+.sheet-price span{font-size:14px;font-weight:400;color:var(--gray-400)}
+.qr-box{width:160px;height:160px;margin:0 auto 12px;border:2px solid var(--gray-200);border-radius:var(--radius);display:flex;align-items:center;justify-content:center}
+.qr-box svg{width:80px;height:80px;color:var(--gray-300)}
+.sheet-hint{font-size:12px;color:var(--gray-400);text-align:center}
+.sheet-btns{display:flex;gap:10px;margin-top:16px}
+.sheet-btns button{flex:1;padding:12px;border-radius:var(--radius-sm);border:none;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font)}
+.btn-sheet-cancel{background:var(--gray-100);color:var(--gray-600)}
+.btn-sheet-pay{background:var(--success);color:#fff}
+
+.im-ai-btn{position:fixed;bottom:calc(80px + var(--safe-bottom));right:16px;width:48px;height:48px;background:var(--primary);color:#fff;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(37,99,235,.3);cursor:pointer;z-index:50;transition:transform .15s}
+.im-ai-btn:active{transform:scale(.9)}
+.ai-sheet-item{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-bottom:1px solid var(--gray-100);cursor:pointer}
+.ai-sheet-item:last-child{border-bottom:none}
+.ai-sheet-item:active{opacity:.7}
+.ai-sheet-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--primary-bg);color:var(--primary);flex-shrink:0}
+.ai-sheet-icon svg{width:18px;height:18px}
+.ai-sheet-text{flex:1}
+.ai-sheet-text .title{font-size:14px;font-weight:600}
+.ai-sheet-text .desc{font-size:12px;color:var(--gray-400);margin-top:2px}
+
+/* Detail Sheet */
+.detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.detail-avatar{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#fff;flex-shrink:0}
+.detail-header-info h3{font-size:16px;font-weight:700}
+.detail-header-info p{font-size:13px;color:var(--gray-500);margin-top:2px}
+.detail-section{margin-bottom:16px}
+.detail-section h5{font-size:12px;font-weight:600;color:var(--gray-400);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.detail-tags{display:flex;flex-wrap:wrap;gap:6px}
+.detail-tags .tag{padding:4px 10px;background:var(--gray-100);border-radius:12px;font-size:13px;color:var(--gray-600)}
+.detail-tags .tag.match{background:var(--primary-bg);color:var(--primary)}
+.detail-exp-item{padding:8px 0;border-bottom:1px solid var(--gray-100)}
+.detail-exp-item:last-child{border-bottom:none}
+.detail-exp-item h6{font-size:14px;font-weight:600}
+.detail-exp-item .meta{font-size:12px;color:var(--gray-400);margin-top:2px}
+.detail-exp-item p{font-size:13px;color:var(--gray-600);margin-top:4px;line-height:1.5}
+.detail-match-box{padding:12px;background:var(--primary-bg);border-radius:var(--radius-sm);font-size:13px;color:var(--gray-700);line-height:1.6}
+
+/* Prompt testing badge */
+.prompt-test-badge {
+  display: none;
+  background: #818cf8; color: #fff;
+  font-size: 10px; padding: 2px 8px; border-radius: 8px;
+  margin-left: 6px;
+}
+
+.welcome-msg h3{font-size:16px;font-weight:700;margin-bottom:4px;color:var(--gray-900)}
+.welcome-msg p{font-size:14px;color:var(--gray-600);line-height:1.7}
+::-webkit-scrollbar{width:0}
+
+/* ---- 需求采集卡片 ---- */
+.req-card{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);overflow:hidden;margin-top:6px;max-width:340px;width:100%}
+.req-card-title{padding:10px 14px;font-size:13px;font-weight:600;color:var(--gray-700);background:var(--gray-50);border-bottom:1px solid var(--gray-100)}
+.req-card-body{padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px}
+.req-field{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:var(--primary-bg);border-radius:6px;font-size:12px}
+.req-field .lbl{color:var(--gray-500);white-space:nowrap}
+.req-field .val{color:var(--primary);font-weight:500}
+.req-field.missing{background:var(--gray-100);opacity:.5}
+.req-field.missing .val{color:var(--gray-400)}
+/* ---- 确认卡片 ---- */
+.confirm-card{background:#fff;border:1px solid var(--primary);border-radius:var(--radius);overflow:hidden;margin-top:6px;max-width:340px;width:100%;box-shadow:0 0 0 1px var(--primary-bg)}
+.confirm-card-body{padding:14px}
+.confirm-card-body p{font-size:13px;color:var(--gray-600);margin-bottom:12px;line-height:1.5}
+.confirm-btns{display:flex;gap:8px}
+.confirm-btn{flex:1;padding:9px;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);text-align:center}
+.confirm-btn.primary{background:var(--primary);color:#fff}
+.confirm-btn.primary:active{background:var(--primary-dark)}
+.confirm-btn.secondary{background:#fff;border:1px solid var(--gray-200);color:var(--gray-600)}
+.confirm-btn.secondary:active{background:var(--gray-50)}
+.req-card-empty{padding:10px 14px;font-size:12px;color:var(--gray-400);text-align:center}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tab-content">
+    <!-- ===== AI 助手 ===== -->
+    <div class="tab-pane active" id="tab-ai">
+      <div class="header">
+        <div class="header-logo"><i data-lucide="sparkles"></i><span>秒聘</span></div>
+        <span class="api-status offline" id="apiStatus">API 待连接</span>
+        <span class="prompt-test-badge" id="promptBadge">Prompt 测试</span>
+        <div class="header-subtitle">AI 招聘助手</div>
+      </div>
+      <div class="chat-area" id="chatArea"></div>
+      <div class="input-bar">
+        <input type="text" id="msgInput" placeholder="描述您需要的人才..." onkeydown="if(event.key==='Enter')sendUserMessage()">
+        <button class="btn-send" onclick="sendUserMessage()"><i data-lucide="send"></i></button>
+      </div>
+    </div>
+
+    <!-- ===== 沟通 ===== -->
+    <div class="tab-pane" id="tab-chat">
+      <div class="header">
+        <div class="header-logo" style="color:var(--gray-800)"><i data-lucide="message-square"></i><span style="color:var(--gray-800)">沟通</span></div>
+      </div>
+      <div class="chat-list" id="chatListView"></div>
+    </div>
+
+    <!-- ===== 我的 ===== -->
+    <div class="tab-pane" id="tab-profile">
+      <div class="header">
+        <div class="header-logo" style="color:var(--gray-800)"><i data-lucide="user"></i><span style="color:var(--gray-800)">我的</span></div>
+      </div>
+      <div class="profile-page">
+        <div class="profile-header-card">
+          <div class="profile-company-icon">星</div>
+          <div class="profile-company-info"><h3>星辰科技</h3><p>人工智能 · 北京海淀</p></div>
+        </div>
+        <div class="profile-section">
+          <div class="balance-card">
+            <div class="balance-left"><i data-lucide="wallet"></i><div><div style="font-size:12px;color:var(--gray-400)">账户余额</div><div><span class="balance-num">¥500</span><span class="balance-unit">.00</span></div></div></div>
+            <button class="balance-btn" onclick="alert('充值功能开发中')">充值</button>
+          </div>
+          <div style="font-size:12px;color:var(--gray-400);margin-top:6px;padding-left:4px">已邀约沟通 3 次</div>
+        </div>
+        <div class="profile-section">
+          <h4>设置</h4>
+          <div class="profile-menu">
+            <div class="profile-menu-item"><i data-lucide="building-2"></i>企业信息<span class="arrow"><i data-lucide="chevron-right"></i></span></div>
+            <div class="profile-menu-item" onclick="togglePromptPanel()"><i data-lucide="file-text"></i>Prompt 调测台<span class="arrow"><i data-lucide="chevron-right"></i></span></div>
+            <div class="profile-menu-item"><i data-lucide="bot"></i>AI 助手设置<span class="arrow"><i data-lucide="chevron-right"></i></span></div>
+            <div class="profile-menu-item"><i data-lucide="help-circle"></i>帮助与反馈</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <div class="tab-item active" data-tab="ai" onclick="switchTab('ai')"><i data-lucide="sparkles"></i><span>AI 助手</span></div>
+    <div class="tab-item" data-tab="chat" onclick="switchTab('chat')"><div class="badge"><i data-lucide="message-square"></i><span class="badge-dot" id="chatBadge" style="display:none"></span></div><span>沟通</span></div>
+    <div class="tab-item" data-tab="profile" onclick="switchTab('profile')"><i data-lucide="user"></i><span>我的</span></div>
+  </div>
+</div>
+
+<!-- IM View -->
+<div class="im-view" id="imView">
+  <div class="im-header">
+    <button class="im-back" onclick="closeIM()"><i data-lucide="chevron-left"></i></button>
+    <div class="im-header-info"><div class="name" id="imName">候选人</div><div class="status" id="imStatus">在线</div></div>
+  </div>
+  <div class="im-messages" id="imMessages"></div>
+  <div class="im-input">
+    <input type="text" id="imInput" placeholder="输入消息..." onkeydown="if(event.key==='Enter')sendIMMsg()">
+    <button class="btn-im-send" onclick="sendIMMsg()"><i data-lucide="send"></i></button>
+  </div>
+  <button class="im-ai-btn" onclick="toggleAISheet()"><i data-lucide="bot" style="width:22px;height:22px"></i></button>
+</div>
+
+<!-- Payment Sheet -->
+<div class="sheet-overlay" id="payOverlay" onclick="closePay()"></div>
+<div class="sheet" id="paySheet">
+  <div class="sheet-handle"></div><h3>邀请候选人沟通</h3>
+  <div class="sheet-sub" id="payName">与候选人开启沟通</div>
+  <div class="sheet-price">¥29 <span>/ 次</span></div>
+  <div class="qr-box"><i data-lucide="qr-code"></i></div>
+  <div class="sheet-hint">请使用微信扫码支付</div>
+  <div class="sheet-btns">
+    <button class="btn-sheet-cancel" onclick="closePay()">取消</button>
+    <button class="btn-sheet-pay" onclick="simPay()">已完成支付</button>
+  </div>
+</div>
+
+<!-- AI Sheet -->
+<div class="sheet-overlay" id="aiSheetOverlay" onclick="closeAISheet()"></div>
+<div class="sheet" id="aiSheet" style="z-index:202">
+  <div class="sheet-handle"></div><h3 style="font-size:16px">AI 招聘助手</h3>
+  <div style="margin-top:16px">
+    <div class="ai-sheet-item" onclick="useAI('polish')">
+      <div class="ai-sheet-icon"><i data-lucide="sparkles"></i></div>
+      <div class="ai-sheet-text"><div class="title">润色消息</div><div class="desc">让您的消息更专业得体</div></div>
+    </div>
+    <div class="ai-sheet-item" onclick="useAI('question')">
+      <div class="ai-sheet-icon"><i data-lucide="help-circle"></i></div>
+      <div class="ai-sheet-text"><div class="title">推荐面试问题</div><div class="desc">基于简历生成个性化问题</div></div>
+    </div>
+    <div class="ai-sheet-item" onclick="useAI('reply')">
+      <div class="ai-sheet-icon"><i data-lucide="message-circle"></i></div>
+      <div class="ai-sheet-text"><div class="title">智能回复</div><div class="desc">根据对方消息生成回复建议</div></div>
+    </div>
+    <div class="ai-sheet-item" onclick="useAI('summary')">
+      <div class="ai-sheet-icon"><i data-lucide="file-text"></i></div>
+      <div class="ai-sheet-text"><div class="title">简历速览</div><div class="desc">AI 提炼候选人核心亮点</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Sheet -->
+<div class="sheet-overlay" id="detailOverlay" onclick="closeDetail()"></div>
+<div class="sheet" id="detailSheet" style="z-index:203">
+  <div class="sheet-handle"></div>
+  <div id="detailContent"></div>
+  <button class="btn-sheet-pay" id="detailInviteBtn" style="width:100%;padding:12px;border-radius:var(--radius-sm);border:none;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font);margin-top:12px">邀请沟通 ¥29</button>
+</div>
+
+<script>
+const API_BASE = '';
+let CANDIDATES = [];
+let invited = new Set([1,2,6]);
+let payTarget = null, currentIM = null, currentCandidates = [];
+
+// ====== INIT ======
+async function init() {
+  await loadCandidates();
+  initAIChat();
+  renderChatList();
+  checkAPI();
+  lucide.createIcons();
+}
+
+async function loadCandidates() {
+  try {
+    const resp = await fetch(API_BASE + '/api/candidates');
+    if (resp.ok) {
+      CANDIDATES = await resp.json();
+      currentCandidates = [...CANDIDATES];
+    }
+  } catch(e) {}
+  if (CANDIDATES.length === 0) {
+    // Fallback embedded data
+    CANDIDATES = [
+      {id:1,name:"张明远",title:"高级 NLP 算法工程师",company:"字节跳动",color:"#6366f1",skills:["Python","PyTorch","DeepSeek","LLM","Transformer"],exp:"5 年",edu:"硕士·清华大学",salary:"55K-75K",match:96,experiences:[{org:"字节跳动",role:"NLP 算法",period:"2021-2025",desc:"基于 DeepSeek 做对话系统优化"}],projects:[{name:"大模型优化",desc:"推理成本降低 40%"}]},
+      {id:2,name:"肖景行",title:"大模型应用工程师",company:"智谱AI",color:"#f97316",skills:["LangChain","RAG","Python","DeepSeek","FastAPI","Prompt Engineering"],exp:"3 年",edu:"硕士·清华大学",salary:"45K-65K",match:97,experiences:[{org:"智谱AI",role:"大模型应用",period:"2022-2025",desc:"基于 DeepSeek 构建企业 RAG 系统"}],projects:[{name:"RAG 知识库",desc:"DeepSeek + LangChain 架构"}]},
+      {id:3,name:"林若涵",title:"NLP 算法专家",company:"阿里巴巴",color:"#f59e0b",skills:["NLP","BERT","GPT","DeepSeek","Text2SQL","Knowledge Graph"],exp:"6 年",edu:"博士·北京大学",salary:"60K-85K",match:94,experiences:[{org:"阿里巴巴达摩院",role:"NLP 专家",period:"2019-2025",desc:"通义千问 NL2SQL 模块"}],projects:[{name:"Text2SQL 方案",desc:"基于 DeepSeek 构建 NL2SQL 系统"}]},
+      {id:4,name:"方知远",title:"AI Agent 开发工程师",company:"阿里巴巴",color:"#14b8a6",skills:["Agent","Function Calling","LangChain","Python","向量数据库","MCP"],exp:"4 年",edu:"硕士·北京大学",salary:"50K-70K",match:95,experiences:[{org:"阿里巴巴",role:"AI 应用开发",period:"2021-2025",desc:"通义千问 Agent 平台"}],projects:[{name:"Agent 框架",desc:"Function Calling 日调用 500 万次"}]},
+      {id:5,name:"王子恒",title:"资深后端工程师",company:"腾讯",color:"#06b6d4",skills:["Go","K8s","gRPC","Redis","Kafka","分布式系统"],exp:"6 年",edu:"本科·华中科技大学",salary:"50K-70K",match:92,experiences:[{org:"腾讯",role:"后端组长",period:"2020-2025",desc:"微信支付清结算系统"}]},
+      {id:6,name:"赵思远",title:"后端架构师",company:"字节跳动",color:"#3b82f6",skills:["Go","Python","K8s","微服务","Docker","ClickHouse"],exp:"8 年",edu:"硕士·中科院",salary:"65K-90K",match:90,experiences:[{org:"字节跳动",role:"架构师",period:"2019-2025",desc:"抖音电商百万 QPS 架构"}]},
+      {id:7,name:"黄雨晴",title:"高级前端工程师",company:"字节跳动",color:"#ec4899",skills:["React","TypeScript","Next.js","Webpack","Canvas","性能优化"],exp:"5 年",edu:"本科·浙江大学",salary:"40K-55K",match:87,experiences:[{org:"字节跳动",role:"前端工程师",period:"2020-2025",desc:"飞书文档编辑器核心"}]},
+      {id:8,name:"许乐怡",title:"AI 产品总监",company:"百度",color:"#e11d48",skills:["AI 产品规划","AIGC","数据分析","用户增长","AI 商业化"],exp:"9 年",edu:"MBA·北京大学",salary:"70K-100K",match:91,experiences:[{org:"百度",role:"AI 产品总监",period:"2019-2025",desc:"文心一言产品线"}]},
+      {id:9,name:"沈梦瑶",title:"AI 产品经理",company:"腾讯",color:"#d946ef",skills:["产品规划","AIGC","用户研究","数据分析","项目管理"],exp:"4 年",edu:"硕士·人民大学",salary:"35K-50K",match:86,experiences:[{org:"腾讯",role:"AI 产品经理",period:"2021-2025",desc:"混元 AI 助手"}]},
+      {id:10,name:"陆星宇",title:"数据架构师",company:"字节跳动",color:"#0ea5e9",skills:["Spark","Flink","数据仓库","Hadoop","ClickHouse","数据治理"],exp:"7 年",edu:"硕士·北京大学",salary:"55K-75K",match:84,experiences:[{org:"字节跳动",role:"数据架构师",period:"2018-2025",desc:"PB 级数据处理平台"}]},
+      {id:11,name:"顾晨曦",title:"SRE 负责人",company:"小红书",color:"#64748b",skills:["K8s","Terraform","Prometheus","CI/CD","AWS","稳定性"],exp:"7 年",edu:"本科·电子科技大学",salary:"50K-70K",match:80,experiences:[{org:"小红书",role:"SRE 负责人",period:"2020-2025",desc:"多活架构 99.99%"}]},
+      {id:12,name:"陈一鸣",title:"高级算法工程师",company:"字节跳动",color:"#6366f1",skills:["Python","PyTorch","DeepSeek","LLM","AIGC","模型蒸馏"],exp:"5 年",edu:"硕士·清华大学",salary:"55K-75K",match:96,experiences:[{org:"字节跳动",role:"算法工程师",period:"2021-2025",desc:"豆包大模型优化"}]},
+    ];
+    currentCandidates = [...CANDIDATES];
+  }
+}
+
+async function checkAPI() {
+  try {
+    const resp = await fetch(API_BASE + '/api/prompt');
+    const el = document.getElementById('apiStatus');
+    if (resp.ok) {
+      el.className = 'api-status online';
+      el.textContent = 'API 已连接';
+    }
+  } catch(e) {}
+}
+
+// ====== AI 对话状态 ======
+let chatSessionId = null;
+
+// ====== AI 引导式招聘助手 ======
+function initAIChat() {
+  chatSessionId = null;
+  const area = document.getElementById('chatArea');
+  area.innerHTML = `
+    <div class="msg ai">
+      <div class="msg-avatar"><i data-lucide="sparkles" style="width:16px;height:16px"></i></div>
+      <div class="msg-content"><div class="bubble welcome-msg">
+        <h3>👋 你好！我是秒聘 AI 招聘助手</h3>
+        <p>请告诉我您想招聘什么岗位，我会逐步了解您的需求，精准推荐人才 👍<br>
+        <span style="font-size:13px;color:var(--gray-500)">字节跳动 · 阿里巴巴 · 腾讯 · 百度 · 快手 · 美团 · 小红书 · 蚂蚁 · 智谱AI</span></p>
+      </div></div>
+    </div>
+    <div class="msg ai" style="margin-top:-4px">
+      <div class="msg-content"><div class="bubble" style="background:transparent;border:none;padding:0">
+        <div class="suggestion-chips" id="quickChips">
+          <span class="suggestion-chip" onclick="sendQuick('我想招一个 NLP 算法工程师，要求有 DeepSeek 经验')">NLP算法 DeepSeek</span>
+          <span class="suggestion-chip" onclick="sendQuick('找一位 AI Agent 开发，熟悉 LangChain 和 RAG')">AI Agent 开发</span>
+          <span class="suggestion-chip" onclick="sendQuick('我需要后端架构师，要求 Go 和 K8s')">后端架构 Go/K8s</span>
+          <span class="suggestion-chip" onclick="sendQuick('招聘 AI 产品经理，有 AIGC 经验')">AI 产品经理</span>
+          <span class="suggestion-chip" onclick="showPromptPanel()">📝 测 Prompt</span>
+        </div>
+      </div></div>
+    </div>`;
+  setTimeout(() => lucide.createIcons(), 100);
+}
+
+function sendQuick(text) {
+  document.getElementById('msgInput').value = text;
+  sendUserMessage();
+}
+
+function sendQuery(text) { sendQuick(text); }
+
+async function sendUserMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const area = document.getElementById('chatArea');
+  area.innerHTML += '<div class="msg user"><div class="msg-content"><div class="bubble">' + escapeHtml(text) + '</div></div></div>';
+  area.scrollTop = area.scrollHeight;
+
+  // Show loading
+  area.innerHTML += '<div class="msg ai" id="loadingMsg"><div class="msg-avatar"><i data-lucide="loader" style="width:16px;height:16px;animation:spin 1s linear infinite"></i></div><div class="msg-content"><div class="bubble" style="color:var(--gray-400)">正在分析...</div></div></div>';
+  area.scrollTop = area.scrollHeight;
+  lucide.createIcons();
+
+  try {
+    const resp = await fetch(API_BASE + '/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text, session_id: chatSessionId})
+    });
+    document.getElementById('loadingMsg')?.remove();
+    if (resp.ok) {
+      const result = await resp.json();
+      chatSessionId = result.session_id;
+      renderChatResponse(result);
+    } else {
+      fallbackReply('抱歉，服务暂时不可用，请稍后再试。');
+    }
+  } catch(e) {
+    document.getElementById('loadingMsg')?.remove();
+    fallbackReply('网络连接失败，请检查服务器是否运行。');
+  }
+}
+
+function fallbackReply(msg) {
+  const area = document.getElementById('chatArea');
+  area.innerHTML += '<div class="msg ai"><div class="msg-content"><div class="bubble">' + msg + '</div></div></div>';
+  area.scrollTop = area.scrollHeight;
+}
+
+async function confirmMatch() {
+  if (!chatSessionId) return;
+  const area = document.getElementById('chatArea');
+  area.innerHTML += '<div class="msg user"><div class="msg-content"><div class="bubble">确认匹配</div></div></div>';
+  area.innerHTML += '<div class="msg ai" id="loadingMsg"><div class="msg-avatar"><i data-lucide="loader" style="width:16px;height:16px;animation:spin 1s linear infinite"></i></div><div class="msg-content"><div class="bubble" style="color:var(--gray-400)">正在匹配候选人...</div></div></div>';
+  area.scrollTop = area.scrollHeight;
+  lucide.createIcons();
+
+  try {
+    const resp = await fetch(API_BASE + '/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: '确认', session_id: chatSessionId, action: 'confirm'})
+    });
+    document.getElementById('loadingMsg')?.remove();
+    if (resp.ok) {
+      const result = await resp.json();
+      renderChatResponse(result);
+    }
+  } catch(e) {
+    document.getElementById('loadingMsg')?.remove();
+  }
+}
+
+function renderChatResponse(result) {
+  const area = document.getElementById('chatArea');
+  document.getElementById('loadingMsg')?.remove();
+  
+  // AI 回复
+  area.innerHTML += '<div class="msg ai"><div class="msg-avatar"><i data-lucide="sparkles" style="width:16px;height:16px"></i></div><div class="msg-content"><div class="bubble">' + escapeHtml(result.reply || '') + '</div></div></div>';
+  area.scrollTop = area.scrollHeight;
+  lucide.createIcons();
+
+  // 需求卡片（采集阶段）
+  if (result.fields && (result.phase === 'collecting' || result.phase === 'confirming')) {
+    setTimeout(() => { renderRequirementCard(result.fields, result.missing_fields); }, 200);
+  }
+
+  // 确认按钮
+  if (result.phase === 'confirming') {
+    setTimeout(() => {
+      area.innerHTML += `<div class="msg ai"><div class="msg-content"><div class="confirm-card"><div class="confirm-card-body"><p>以上信息是否准确？点击确认开始匹配候选人👇</p><div class="confirm-btns"><button class="confirm-btn primary" onclick="confirmMatch()">✅ 确认匹配</button><button class="confirm-btn secondary" onclick="sendQuick('我再补充一些信息')">✏️ 补充修改</button></div></div></div></div></div>`;
+      area.scrollTop = area.scrollHeight;
+      lucide.createIcons();
+    }, 400);
+  }
+
+  // 匹配结果
+  if (result.phase === 'matched' && result.recommendations) {
+    setTimeout(() => { renderMatchedCandidates(result); }, 400);
+  }
+}
+
+function renderRequirementCard(fields, missingFields) {
+  const area = document.getElementById('chatArea');
+  const labels = {
+    position: '岗位', direction: '方向', industry: '行业', city: '城市',
+    salary: '薪资', experience: '经验', education: '学历', skills: '技能',
+    company_type: '公司类型', urgency: '紧急', remote: '远程'
+  };
+  const required = ['position', 'city', 'salary', 'experience', 'skills'];
+  
+  let fieldsHtml = '';
+  required.forEach(k => {
+    const v = fields[k];
+    const label = labels[k] || k;
+    const isEmpty = Array.isArray(v) ? v.length === 0 : !v || !v.trim();
+    const val = isEmpty ? '待补充' : (Array.isArray(v) ? v.join('、') : v);
+    fieldsHtml += '<span class="req-field' + (isEmpty ? ' missing' : '') + '"><span class="lbl">' + label + ':</span><span class="val">' + escapeHtml(val) + '</span></span>';
+  });
+
+  area.innerHTML += '<div class="msg ai"><div class="msg-content"><div class="req-card"><div class="req-card-title">📋 招聘需求</div><div class="req-card-body">' + fieldsHtml + '</div></div></div></div>';
+  area.scrollTop = area.scrollHeight;
+  lucide.createIcons();
+}
+
+function renderMatchedCandidates(result) {
+  const area = document.getElementById('chatArea');
+  const recs = result.recommendations || [];
+  
+  if (result.analysis) {
+    area.innerHTML += '<div class="msg ai"><div class="msg-content"><div class="bubble">' + escapeHtml(result.analysis) + '</div></div></div>';
+  }
+
+  recs.forEach((r, i) => {
+    const c = r.name ? r : CANDIDATES.find(x => x.id === r.id);
+    if (!c) return;
+    const isAi = String(r.id).startsWith("gen_");
+    if (isAi) r.match_score = r.match_score || r.match;
+    setTimeout(() => {
+      const inv = invited.has(c.id);
+      area.innerHTML += '<div class="msg ai"><div class="msg-content"><div class="candidate-inline" onclick="openDetail(' + c.id + ')"><div class="cand-inner"><div class="cand-avatar" style="background:' + (c.color||'#6366f1') + '">' + c.name[0] + '</div><div class="cand-info"><div class="cand-name">' + c.name + '</div><div class="cand-title">' + c.title + '</div><div style="font-size:11px;color:var(--gray-400);margin-top:1px">' + (c.company||'') + ' · ' + (c.exp||'') + '</div></div><div class="cand-match"><div class="cand-match-val">' + (r.match_score||c.match) + '%</div><div class="cand-match-lbl">匹配</div></div></div><div class="cand-skills">' + (r.highlight_skills||c.skills.slice(0,4)).map(function(s){ return '<span class="tag match">' + s + '</span>'; }).join('') + '</div>' + (r.match_reason ? '<div class="cand-analytics">🎯 ' + r.match_reason + '</div>' : '') + '<div class="cand-action"><button class="btn-invite" ' + (inv?'disabled':'') + ' onclick="event.stopPropagation();openPay(' + c.name + ',' + c.id + ')">' + (inv?'已邀约':'邀请沟通 ¥29') + '</button><button class="btn-detail" onclick="event.stopPropagation();openDetail(' + c.id + ')">查看</button></div></div></div></div>';
+      area.scrollTop = area.scrollHeight;
+      lucide.createIcons();
+    }, (i+1) * 350);
+  });
+
+  // Follow-up chips
+  setTimeout(function() {
+    area.innerHTML += '<div class="msg ai"><div class="msg-content"><div class="bubble" style="background:transparent;border:none;padding:0;"><div style="font-size:13px;color:var(--gray-400);margin-bottom:6px">💡 不满意？重新描述需求试试</div><div class="suggestion-chips" id="quickChips"><span class="suggestion-chip" onclick="initAIChat()">🔄 重新开始</span></div></div></div></div>';
+    area.scrollTop = area.scrollHeight;
+    lucide.createIcons();
+  }, recs.length * 350 + 300);
+}
+
+function fallbackMatch(query) {
+  // Local fuzzy matching
+  const q = query.toLowerCase();
+  let matched = CANDIDATES.map(c => {
+    let score = 50;
+    const allText = (c.skills.join(' ') + ' ' + c.title + ' ' + (c.company||'') + ' ' + (c.experiences||[]).map(e=>e.desc).join(' ')).toLowerCase();
+    c.skills.forEach(s => { if (q.includes(s.toLowerCase())) score += 8; });
+    if (q.includes('阿里') && c.company==='阿里巴巴') score += 15;
+    if (q.includes('字节') && c.company==='字节跳动') score += 15;
+    if (q.includes('腾讯') && c.company==='腾讯') score += 15;
+    const yearMatch = c.exp.match(/(\d+)/);
+    if (yearMatch) {
+      const years = parseInt(yearMatch[1]);
+      if ((q.includes('资深')||q.includes('高级')) && years>=5) score+=8;
+      if (q.includes('应届') && years<=1) score+=8;
+    }
+    return {...c, match_score: Math.min(100, score)};
+  }).sort((a,b) => b.match_score - a.match_score).slice(0,6);
+
+  renderMatchResult({
+    analysis: `基于本地规则匹配，找到 ${matched.length} 位相关候选人`,
+    recommendations: matched.map(c => ({
+      id: c.id, name: c.name, match_score: c.match_score,
+      match_reason: c.match_score > 85 ? '技能高度匹配' : c.match_score > 75 ? '部分技能匹配' : '基础条件匹配',
+      highlight_skills: c.skills.slice(0,3),
+      suggested_questions: ['介绍一下你的项目经验', '你的核心技能如何应用？']
+    })),
+    summary: '接入 DeepSeek API 后可使用语义匹配进一步提升准确度。'
+  }, query);
+}
+
+function renderMatchResult(result, query) {
+  const area = document.getElementById('chatArea');
+  const recs = result.recommendations || [];
+  area.innerHTML += `<div class="msg ai"><div class="msg-content"><div class="bubble">${result.analysis||''}</div></div></div>`;
+
+  recs.forEach((r, i) => {
+    const c = r.name ? r : CANDIDATES.find(x => x.id === r.id);
+    if (!c) return;
+    const isAi = String(r.id).startsWith("gen_");
+    if (isAi) r.match_score = r.match_score || r.match;
+    setTimeout(() => {
+      const inv = invited.has(c.id);
+      area.innerHTML += `
+      <div class="msg ai">
+        <div class="msg-content">
+          <div class="candidate-inline" onclick="openDetail(${c.id})">
+            <div class="cand-inner">
+              <div class="cand-avatar" style="background:${c.color||'#6366f1'}">${c.name[0]}</div>
+              <div class="cand-info">
+                <div class="cand-name">${c.name}</div>
+                <div class="cand-title">${c.title}</div>
+                <div style="font-size:11px;color:var(--gray-400);margin-top:1px">${c.company||''} · ${c.exp||''}</div>
+              </div>
+              <div class="cand-match">
+                <div class="cand-match-val">${r.match_score||c.match}%</div>
+                <div class="cand-match-lbl">匹配</div>
+              </div>
+            </div>
+            <div class="cand-skills">
+              ${(r.highlight_skills||c.skills.slice(0,4)).map(s => `<span class="tag match">${s}</span>`).join('')}
+            </div>
+            ${r.match_reason ? `<div class="cand-analytics">🎯 ${r.match_reason}</div>` : ''}
+            <div class="cand-action">
+              <button class="btn-invite" ${inv?'disabled':''} onclick="event.stopPropagation();openPay('${c.name}',${c.id})">${inv?'已邀约':'邀请沟通 ¥29'}</button>
+              <button class="btn-detail" onclick="event.stopPropagation();openDetail(${c.id})">查看</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+      area.scrollTop = area.scrollHeight;
+      lucide.createIcons();
+    }, (i+1) * 350);
+  });
+
+  // Follow-up
+  setTimeout(() => {
+    area.innerHTML += `
+    <div class="msg ai">
+      <div class="msg-content"><div class="bubble" style="background:transparent;border:none;padding:0;">
+        <div style="font-size:13px;color:var(--gray-400);margin-bottom:6px">💡 还可以继续细化需求</div>
+        <div class="suggestion-chips">
+          <span class="suggestion-chip" onclick="sendQuery('更资深一些的')">更资深</span>
+          <span class="suggestion-chip" onclick="sendQuery('有没有硕士以上学历的？')">高学历</span>
+          <span class="suggestion-chip" onclick="sendQuery('薪资范围在 50K 以内')">控制薪资</span>
+        </div>
+      </div></div>
+    </div>`;
+    area.scrollTop = area.scrollHeight;
+  }, recs.length * 350 + 300);
+}
+
+// ====== Detail ======
+function openDetail(id) {
+  const c = CANDIDATES.find(x => x.id === id);
+  if (!c) return;
+  const cnt = document.getElementById('detailContent');
+  const inv = invited.has(id);
+  const btn = document.getElementById('detailInviteBtn');
+  btn.textContent = inv ? '已邀约' : '邀请沟通 ¥29';
+  btn.disabled = inv;
+  btn.style.background = inv ? 'var(--gray-300)' : 'var(--success)';
+  btn.onclick = inv ? null : () => { closeDetail(); openPay(c.name, c.id); };
+
+  cnt.innerHTML = `
+    <div class="detail-header">
+      <div class="detail-avatar" style="background:${c.color||'#6366f1'}">${c.name[0]}</div>
+      <div class="detail-header-info"><h3>${c.name}</h3><p>${c.title} · ${c.exp||''} · ${c.company||''}</p></div>
+    </div>
+    <div class="detail-section">
+      <h5>技能标签</h5>
+      <div class="detail-tags">${(c.skills||[]).map(s => `<span class="tag match">${s}</span>`).join('')}</div>
+    </div>
+    ${c.experiences ? `
+    <div class="detail-section">
+      <h5>工作经历</h5>
+      ${c.experiences.map(e => `
+        <div class="detail-exp-item"><h6>${e.role||e.title}</h6>
+        <div class="meta">${e.org} · ${e.period||''}</div>
+        <p>${e.desc}</p></div>
+      `).join('')}
+    </div>` : ''}
+    ${c.projects ? `
+    <div class="detail-section">
+      <h5>项目经验</h5>
+      ${c.projects.map(p => `
+        <div class="detail-exp-item"><h6>${p.name}</h6><p>${p.desc}</p></div>
+      `).join('')}
+    </div>` : ''}
+    <div class="detail-section">
+      <h5>期望薪资</h5>
+      <p style="font-size:15px;font-weight:600">${c.salary||''} / 月</p>
+    </div>
+    <div class="detail-section">
+      <h5>学历</h5>
+      <p style="font-size:14px">${c.edu||''}</p>
+    </div>
+    <div class="detail-section">
+      <h5>AI 匹配分析</h5>
+      <div class="detail-match-box">技能与岗位方向匹配度较高。<br>综合评分：<strong style="color:var(--primary)">${c.match||''}%</strong></div>
+    </div>`;
+  document.getElementById('detailOverlay').classList.add('open');
+  document.getElementById('detailSheet').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailOverlay').classList.remove('open');
+  document.getElementById('detailSheet').classList.remove('open');
+}
+
+// ====== Pay ======
+function openPay(name, id) {
+  payTarget = {name, id};
+  document.getElementById('payName').textContent = `与「${name}」开启沟通`;
+  document.getElementById('payOverlay').classList.add('open');
+  document.getElementById('paySheet').classList.add('open');
+}
+function closePay() {
+  document.getElementById('payOverlay').classList.remove('open');
+  document.getElementById('paySheet').classList.remove('open');
+  payTarget = null;
+}
+function simPay() {
+  if (!payTarget) return;
+  const {name, id} = payTarget;
+  invited.add(id);
+  const c = CANDIDATES.find(x => x.id === id);
+  if (c && !CONVERSATIONS.find(x => x.cid === id)) {
+    CONVERSATIONS.unshift({id:Date.now(),cid:id,name:c.name,title:c.title,color:c.color||'#6366f1',last:"开始沟通",time:"刚刚",unread:0});
+  }
+  closePay();
+  renderChatList();
+  refreshCards();
+  switchTab('chat');
+}
+
+function refreshCards() {
+  document.querySelectorAll('.btn-invite').forEach(b => { b.disabled = true; b.textContent = '已邀约'; });
+}
+
+// ====== IM ======
+const CONVERSATIONS = [
+  {id:1,cid:1,name:"张明远",title:"高级 NLP 算法工程师",color:"#6366f1",last:"好的，那我准备一下面试",time:"10:32",unread:2},
+  {id:2,cid:8,name:"许乐怡",title:"AI 产品总监",color:"#e11d48",last:"期待进一步沟通",time:"昨天",unread:0},
+];
+const CHAT_DATA = {
+  1: [{t:"sys",text:"已邀约张明远开始沟通"},{t:"r",text:"你好，你的 NLP 背景非常匹配我们的 AI 项目",time:"10:12"},{t:"c",text:"您好！感谢邀请，能详细介绍一下吗？",time:"10:15"},{t:"r",text:"我们正在用 DeepSeek 做简历解析和人才匹配",time:"10:18"},{t:"c",text:"好的，那我准备一下面试",time:"10:32"}],
+  8: [{t:"sys",text:"已邀约许乐怡开始沟通"},{t:"r",text:"你好，你的 AI 产品总监背景非常亮眼",time:"14:20"},{t:"c",text:"期待进一步沟通",time:"14:25"}],
+};
+
+function renderChatList() {
+  const container = document.getElementById('chatListView');
+  const hasUnread = CONVERSATIONS.some(c => c.unread > 0);
+  document.getElementById('chatBadge').style.display = hasUnread ? 'block' : 'none';
+  if (CONVERSATIONS.length === 0) {
+    container.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--gray-400)"><i data-lucide="message-square" style="width:44px;height:44px;margin-bottom:10px;color:var(--gray-300)"></i><p style="font-size:14px">暂无沟通记录</p></div>`;
+    setTimeout(()=>lucide.createIcons(),50);
+    return;
+  }
+  container.innerHTML = CONVERSATIONS.map(c => `
+    <div class="chat-list-item" onclick="openIM(${c.cid})">
+      <div class="avatar" style="background:${c.color}">${c.name[0]}</div>
+      <div class="chat-li-info"><div class="chat-li-name">${c.name}</div><div class="chat-li-msg">${c.last}</div></div>
+      <div class="chat-li-right"><div class="chat-li-time">${c.time}</div>${c.unread > 0 ? `<div class="unread-dot">${c.unread}</div>` : ''}</div>
+    </div>
+  `).join('');
+  setTimeout(()=>lucide.createIcons(),50);
+}
+
+function openIM(cid) {
+  currentIM = cid;
+  const conv = CONVERSATIONS.find(x => x.cid === cid);
+  const c = CANDIDATES.find(x => x.id === cid);
+  if (!c) return;
+  document.getElementById('imName').textContent = c.name;
+  document.getElementById('imStatus').textContent = c.title;
+  conv.unread = 0; renderChatList();
+  const msgs = CHAT_DATA[cid] || [];
+  const container = document.getElementById('imMessages');
+  container.innerHTML = msgs.map(m => {
+    if (m.t === 'sys') return `<div class="sys-msg">${m.text}</div>`;
+    const isR = m.t === 'r';
+    return `<div class="im-msg ${isR?'recruiter':'im-other'}">${!isR?`<div class="avatar" style="background:${c.color||'#6366f1'}">${c.name[0]}</div>`:''}<div>${isR?'<div class="bubble im-mine">':'<div class="bubble">'}${m.text}</div>${m.time?`<div class="time">${m.time}</div>`:''}</div></div>`;
+  }).join('');
+  container.scrollTop = container.scrollHeight;
+  document.getElementById('imView').classList.add('open');
+}
+
+function closeIM() { document.getElementById('imView').classList.remove('open'); currentIM = null; }
+
+function sendIMMsg() {
+  const input = document.getElementById('imInput');
+  const text = input.value.trim();
+  if (!text || !currentIM) return;
+  input.value = '';
+  if (!CHAT_DATA[currentIM]) CHAT_DATA[currentIM] = [];
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  CHAT_DATA[currentIM].push({t:"r",text,time});
+  const container = document.getElementById('imMessages');
+  container.innerHTML += `<div class="im-msg recruiter"><div><div class="bubble im-mine">${escapeHtml(text)}</div><div class="time">${time}</div></div></div>`;
+  container.scrollTop = container.scrollHeight;
+  const conv = CONVERSATIONS.find(x => x.cid === currentIM);
+  if (conv) { conv.last = text; conv.time = time; renderChatList(); }
+  const c = CANDIDATES.find(x => x.id === currentIM);
+  if (c) {
+    container.innerHTML += `<div class="im-typing" id="imTyping"><div class="avatar" style="background:${c.color||'#6366f1'}">${c.name[0]}</div><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+    container.scrollTop = container.scrollHeight;
+    setTimeout(() => {
+      document.getElementById('imTyping')?.remove();
+      const replies = ["好的，明白了。","了解，能具体说说团队吗？","好的，我觉得可以进一步沟通。","收到，我准备一下相关材料。"];
+      const reply = replies[Math.floor(Math.random()*replies.length)];
+      CHAT_DATA[currentIM].push({t:"c",text:reply,time:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()+1).padStart(2,'0')}`});
+      container.innerHTML += `<div class="im-msg im-other"><div class="avatar" style="background:${c.color||'#6366f1'}">${c.name[0]}</div><div><div class="bubble">${reply}</div><div class="time">${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()+1).padStart(2,'0')}</div></div></div>`;
+      container.scrollTop = container.scrollHeight;
+    }, 1200 + Math.random()*800);
+  }
+}
+
+// ====== AI Sheet ======
+function toggleAISheet() { document.getElementById('aiSheetOverlay').classList.toggle('open'); document.getElementById('aiSheet').classList.toggle('open'); }
+function closeAISheet() { document.getElementById('aiSheetOverlay').classList.remove('open'); document.getElementById('aiSheet').classList.remove('open'); }
+function useAI(action) {
+  closeAISheet();
+  const c = CANDIDATES.find(x => x.id === currentIM);
+  const n = c ? c.name : '候选人';
+  const msgs = {polish:`🤖 建议润色：「${n}你好，我们对你的背景很感兴趣，方便聊聊吗？」`,question:`🤖 面试问题建议：\n1. 聊聊大模型项目的技术挑战\n2. 如何评估模型质量？\n3. 团队协作如何推动 AI 落地？`,reply:`🤖 回复建议：\n1. 「好的，期待进一步沟通」\n2. 「方便发一份详细 JD 吗？」\n3. 「我对这个方向很感兴趣」`,summary:`🤖 简历速览\n${n} · ${c?.title||''}\n技能：${(c?.skills||[]).slice(0,4).join('、')}\n当前：${c?.experiences?.[0]?.org||''} ${c?.experiences?.[0]?.period||''}\n匹配评分：${c?.match||''}%`};
+  alert(msgs[action] || '');
+}
+
+// ====== Tab ======
+function switchTab(t) {
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t=>t.classList.remove('active'));
+  document.getElementById(`tab-${t}`).classList.add('active');
+  document.querySelector(`.tab-item[data-tab="${t}"]`).classList.add('active');
+  setTimeout(()=>lucide.createIcons(),50);
+}
+
+// ====== Prompt Panel ======
+function showPromptPanel() {
+  switchTab('profile');
+  setTimeout(() => togglePromptPanel(), 300);
+}
+
+function togglePromptPanel() {
+  const existing = document.getElementById('promptPanel');
+  if (existing) { existing.remove(); return; }
+
+  fetch(API_BASE + '/api/prompt').then(r=>r.json()).then(async data => {
+    const prompt = data.system_prompt || '';
+    const div = document.createElement('div');
+    div.id = 'promptPanel';
+    div.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px';
+    div.innerHTML = `
+    <div style="background:#fff;border-radius:16px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto;padding:24px">
+      <h3 style="font-size:17px;font-weight:700;margin-bottom:4px">📝 Prompt 调测台</h3>
+      <p style="font-size:12px;color:var(--gray-400);margin-bottom:16px">测试 AI 匹配准确度，验证提示词效果</p>
+
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;font-weight:600;color:var(--gray-600)">1. 输入招聘需求测试</label>
+        <input id="testQuery" value="找一位 DeepSeek 相关的 AI 工程师" style="width:100%;padding:10px;border:1px solid var(--gray-200);border-radius:8px;font-size:14px;margin-top:4px;font-family:var(--font)">
+      </div>
+
+      <button onclick="runPromptTest()" style="width:100%;padding:10px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font)">🧪 运行测试</button>
+
+      <div id="testResult" style="margin-top:12px;display:none"></div>
+
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-100)">
+        <label style="font-size:12px;font-weight:600;color:var(--gray-600)">当前 System Prompt</label>
+        <pre style="margin-top:4px;padding:10px;background:var(--gray-50);border-radius:8px;font-size:11px;line-height:1.5;color:var(--gray-600);white-space:pre-wrap;max-height:200px;overflow-y:auto">${escapeHtml(prompt)}</pre>
+      </div>
+
+      <button onclick="this.closest('#promptPanel').remove()" style="width:100%;padding:10px;background:var(--gray-100);color:var(--gray-600);border:none;border-radius:8px;font-size:14px;margin-top:12px;cursor:pointer;font-family:var(--font)">关闭</button>
+    </div>`;
+    document.body.appendChild(div);
+  }).catch(() => {
+    alert('请先启动后端服务 (node server.js)');
+  });
+}
+
+async function runPromptTest() {
+  const query = document.getElementById('testQuery').value.trim();
+  if (!query) return;
+  const btn = document.querySelector('#promptPanel button');
+  btn.textContent = '⏳ 测试中...';
+  btn.disabled = true;
+
+  try {
+    const url = API_BASE + '/api/test-prompt';
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({query})
+    });
+    const data = await resp.json();
+    const result = data.result || data;
+
+    const el = document.getElementById('testResult');
+    el.style.display = 'block';
+    const recs = result.recommendations || [];
+    el.innerHTML = `
+    <div style="padding:12px;background:var(--primary-bg);border-radius:8px;font-size:13px;line-height:1.6;margin-bottom:8px">
+      <div style="font-weight:600;margin-bottom:4px">🔍 分析结果</div>
+      ${result.analysis || result.match_reason || '无分析结果'}
+    </div>
+    <div style="font-size:12px;color:var(--gray-500);margin-bottom:6px">推荐 ${recs.length} 位候选人：</div>
+    ${recs.slice(0,4).map(r => `
+      <div style="padding:8px;background:var(--gray-50);border-radius:6px;margin-bottom:4px;font-size:13px">
+        <span style="font-weight:600">${r.name}</span>
+        <span style="color:var(--primary);font-weight:700;margin-left:6px">${r.match_score}%</span>
+        <span style="color:var(--gray-400);margin-left:4px">${r.match_reason||''}</span>
+        <div style="color:var(--gray-400);font-size:11px;margin-top:2px">
+          ${(r.highlight_skills||[]).join(' · ')}
+        </div>
+      </div>
+    `).join('')}
+    ${result.summary ? `<div style="margin-top:6px;font-size:12px;color:var(--gray-500)">${result.summary}</div>` : ''}
+    `;
+  } catch(e) {
+    document.getElementById('testResult').innerHTML = `<div style="color:#dc2626;font-size:13px">测试失败: ${e.message}</div>`;
+    document.getElementById('testResult').style.display = 'block';
+  }
+
+  btn.textContent = '🧪 运行测试';
+  btn.disabled = false;
+}
+
+// ====== Utils ======
+function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+// ====== Start ======
+init();
+</script>
+</body>
+</html>
